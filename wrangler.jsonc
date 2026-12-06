@@ -68,9 +68,13 @@
     "crons": ["0 2 * * *", "0 3 * * *", "0 4 * * *"]
   },
   // Digest addressing. RESEND_API_KEY is a secret (wrangler secret put).
+  // DIGEST_PAUSED "true" switches the scheduled 04:00 send off; the crons above
+  // still fire and skip. Remove the line (or set "false") and deploy to resume.
+  // Paused 2026-12-06.
   "vars": {
     "DIGEST_FROM": "Todays Actions <todo@bleeker-pedersen.dk>",
-    "DIGEST_TO": "dann@bleeker-pedersen.dk"
+    "DIGEST_TO": "dann@bleeker-pedersen.dk",
+    "DIGEST_PAUSED": "true"
   },
   // Import *.html as plain strings (src/dashboard/page.html). Additive; no effect on /mcp.
   "rules": [

@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **`DIGEST_PAUSED`**: a var in `wrangler.jsonc` that switches the scheduled
+  "Todays Actions" email off. The cron triggers stay; each firing in the send
+  window returns `skipped-paused` without reading Trello or writing the sent
+  flag. The heartbeat is still pinged, so the monitor does not report a pause
+  as a failure. `send_digest` and the dashboard's test send are unaffected.
+
+### Changed
+- The scheduled digest is paused (`DIGEST_PAUSED` is `"true"`). Remove the var
+  and deploy to resume.
+
 ### Security
 - `agents` 0.20.1 → 0.34.0, which moves its MCP v2 peers `@modelcontextprotocol/client`
   and `@modelcontextprotocol/server` from 2.0.0 to 2.4.0 (GHSA-6qxp-vccf-f47h,

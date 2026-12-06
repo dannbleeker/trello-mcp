@@ -270,6 +270,7 @@ Since v1.14.0 the Worker also emails **"Todays Actions"** — a full HTML replic
 
 - **Scheduling**: Cloudflare cron is UTC-only, so three triggers fire at 02:00/03:00/04:00 UTC and `src/digest/scheduler.ts` sends exactly once, at the first firing whose local hour is ≥ 4; the later firings retry automatically if the first attempt failed. A KV flag (written only on success) guarantees once per local day.
 - **Delivery**: [Resend](https://resend.com), from `todo@bleeker-pedersen.dk` to `dann@bleeker-pedersen.dk` (both configurable via `DIGEST_FROM`/`DIGEST_TO` vars in `wrangler.jsonc`).
+- **Pausing it**: set the `DIGEST_PAUSED` var to `"true"` in `wrangler.jsonc` and deploy. The crons still fire and skip (`digest cron: skipped-paused` in the logs), the heartbeat is still pinged so the monitor stays quiet, and the manual sends (`send_digest`, the dashboard button) still work. Remove the var and deploy to resume. **Currently paused (since 2026-12-06).**
 - **Testing it**: `GET /digest/preview` (session-gated) shows the exact email HTML in the browser; `POST /api/digest/send` sends one immediately.
 - **Setup**: verify the sending domain in Resend (three DNS records on their own subdomains — root SPF/mail is untouched) and `wrangler secret put RESEND_API_KEY`. Until the key exists the scheduler logs and skips (fail-soft).
 

@@ -2,8 +2,8 @@
  * File: src/digest/scheduler.ts
  * Author: Dann Bleeker Pedersen
  * Created: 2026-07-10
- * Last Updated: 2026-07-10
- * Version: 1.0.0
+ * Last Updated: 2026-12-06
+ * Version: 1.2.0
  * Description: The daily digest send path. Cloudflare cron runs in UTC only,
  *              so wrangler.jsonc fires this at 02:00, 03:00 and 04:00 UTC and
  *              the guard here turns that into "send once, at or after 04:00
@@ -21,6 +21,10 @@
  *              so transition days behave like any other day.
  *
  * Change log:
+ *   1.2.0 (2026-12-06) — DIGEST_PAUSED: a var in wrangler.jsonc that switches
+ *                        the scheduled send off without touching the cron
+ *                        triggers. The manual sends (send_digest, the
+ *                        dashboard button) are unaffected.
  *   1.1.0 (2026-08-04) — Usage tracking. sendDigestEmail takes an optional
  *                        recorder rather than creating one — it has three
  *                        callers on three surfaces (this cron, the send_digest
@@ -68,6 +72,12 @@ export interface DigestEnv extends DigestSendEnv {
 	 * turning a silent digest failure into a notification. v1.16.0.
 	 */
 	HEARTBEAT_URL?: string;
+	/**
+	 * "true" switches the scheduled send off (a var in wrangler.jsonc). The
+	 * cron still fires and the manual sends still work; only the automatic
+	 * morning email stops. Any other value, or none, means it sends.
+	 */
+	DIGEST_PAUSED?: string;
 }
 
 const DEFAULT_FROM = "Todays Actions <todo@bleeker-pedersen.dk>";
@@ -125,7 +135,23 @@ export type DigestRunResult =
 	| "sent"
 	| "skipped-already-sent"
 	| "skipped-outside-window"
+	| "skipped-paused"
 	| "failed";
+
+/** True when the scheduled send is switched off with DIGEST_PAUSED. */
+export function isDigestPaused(env: { DIGEST_PAUSED?: string }): boolean {
+	return env.DIGEST_PAUSED?.trim().toLowerCase() === "true";
+}
+
+/** Heartbeat ping. Fail-soft: monitoring must never fail the run. */
+async function pingHeartbeat(env: DigestEnv): Promise<void> {
+	if (!env.HEARTBEAT_URL) return;
+	try {
+		await fetch(env.HEARTBEAT_URL);
+	} catch (e) {
+		console.error("digest heartbeat ping failed:", e instanceof Error ? e.message : e);
+	}
+}
 
 /** Hour-of-day (0-23) in the given IANA timezone. */
 export function hourInTz(nowMs: number, tz: string = DEFAULT_TIMEZONE): number {
@@ -229,6 +255,14 @@ export async function runScheduledDigest(env: DigestEnv, nowMs: number): Promise
 		return "skipped-outside-window";
 	}
 
+	// Paused on purpose: no Trello read, no email, no sent-flag. The heartbeat
+	// is still pinged, because a pause is not the silent failure it watches
+	// for, and a missed ping would only swap the paused email for an alert.
+	if (isDigestPaused(env)) {
+		await pingHeartbeat(env);
+		return "skipped-paused";
+	}
+
 	const flagKey = sentFlagKey(nowMs);
 	if (await env.OAUTH_KV.get(flagKey)) {
 		return "skipped-already-sent";
@@ -249,14 +283,8 @@ export async function runScheduledDigest(env: DigestEnv, nowMs: number): Promise
 
 	await markSent(env, nowMs);
 
-	// Success heartbeat — fail-soft: monitoring must never fail the send.
-	if (env.HEARTBEAT_URL) {
-		try {
-			await fetch(env.HEARTBEAT_URL);
-		} catch (e) {
-			console.error("digest heartbeat ping failed:", e instanceof Error ? e.message : e);
-		}
-	}
+	// Success heartbeat.
+	await pingHeartbeat(env);
 	return "sent";
 }
 

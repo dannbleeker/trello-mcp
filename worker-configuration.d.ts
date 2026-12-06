@@ -50,6 +50,9 @@ declare namespace Cloudflare {
 		// Optional healthchecks.io-style ping URL, hit after each successful
 		// digest cron send (silent-failure monitoring). Secret; optional.
 		HEARTBEAT_URL?: string;
+		// "true" switches the scheduled digest send off (var in wrangler.jsonc).
+		// The manual sends are unaffected.
+		DIGEST_PAUSED?: string;
 
 		// Per-tool / per-endpoint usage tracking (v1.21.0, src/usage.ts). Both
 		// optional so the Worker deploys and runs unchanged before either

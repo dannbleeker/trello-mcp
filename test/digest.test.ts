@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderDigest } from "../src/digest/render";
 import {
 	hourInTz,
+	isDigestPaused,
 	localDateInTz,
 	noteManualSend,
 	readPrevSnapshot,
@@ -349,6 +350,41 @@ describe("v1.16.0 additions", () => {
 		const { pinged } = hcMock(500);
 		expect(await runScheduledDigest(hcEnv(), Date.parse("2026-07-10T02:00:00Z"))).toBe("failed");
 		expect(pinged).toHaveLength(0);
+	});
+
+	it("paused: nothing is sent, no flag is written, and the heartbeat is still pinged", async () => {
+		const { pinged, spy } = hcMock();
+		const env = { ...hcEnv(), DIGEST_PAUSED: "true" };
+		const put = vi.spyOn(env.OAUTH_KV, "put");
+		expect(await runScheduledDigest(env, Date.parse("2026-07-10T02:00:00Z"))).toBe("skipped-paused");
+		expect(pinged).toHaveLength(1);
+		expect(spy.mock.calls.filter(([u]) => !String(u).includes("hc-ping.example"))).toHaveLength(0);
+		expect(put).not.toHaveBeenCalled();
+	});
+
+	it("paused: a firing outside the window still reports the window, and pings nothing", async () => {
+		const { pinged } = hcMock();
+		const env = { ...hcEnv(), DIGEST_PAUSED: "true" };
+		expect(await runScheduledDigest(env, Date.parse("2026-01-15T02:00:00Z"))).toBe("skipped-outside-window");
+		expect(pinged).toHaveLength(0);
+	});
+
+	it("paused: only \"true\" pauses; \"false\", empty and unset all send", async () => {
+		expect(isDigestPaused({ DIGEST_PAUSED: "true" })).toBe(true);
+		expect(isDigestPaused({ DIGEST_PAUSED: " TRUE " })).toBe(true);
+		expect(isDigestPaused({ DIGEST_PAUSED: "false" })).toBe(false);
+		expect(isDigestPaused({ DIGEST_PAUSED: "" })).toBe(false);
+		expect(isDigestPaused({})).toBe(false);
+		hcMock();
+		const env = { ...hcEnv(), DIGEST_PAUSED: "false" };
+		expect(await runScheduledDigest(env, Date.parse("2026-07-10T02:00:00Z"))).toBe("sent");
+	});
+
+	it("paused: the manual send still goes out", async () => {
+		const { spy } = hcMock();
+		const env = { ...hcEnv(), DIGEST_PAUSED: "true" };
+		await sendDigestEmail(env, Date.parse("2026-07-10T10:00:00Z"));
+		expect(spy.mock.calls.some(([u]) => String(u).includes("api.resend.com"))).toBe(true);
 	});
 
 	it("Friday digest includes the weekly-review section with stale waiting items; other days omit it", () => {

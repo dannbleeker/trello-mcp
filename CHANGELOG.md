@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - pnpm overrides for `ai` (^6.0.336, GHSA-866g-f22w-33x8 through `@ai-sdk/provider-utils`)
   and `sharp` (^0.35.5, dev-only under wrangler → miniflare, GHSA-rgj7-g3m4-5g8c and
   GHSA-wq5f-xc86-pv6w), each with its lift condition in `pnpm-workspace.yaml`.
+- pnpm overrides for `cross-spawn` (^7.1.1, GHSA-ghv9-86vm-4v8m critical, GHSA-m6qr-m48x-3xhh
+  and GHSA-w3gc-668g-rf8f high, through agents → `@modelcontextprotocol/client`) and `ws`
+  (^8.23.0, GHSA-37g9-w4hg-h9qr high, dev-only under wrangler → miniflare). The newest
+  releases of both parents still pin the vulnerable ranges; lift conditions are in
+  `pnpm-workspace.yaml`.
 
 ## [1.26.0] — 2026-11-08
 
